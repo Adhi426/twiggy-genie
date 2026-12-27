@@ -14,13 +14,17 @@ import {
 // 1. GEMINI CONFIGURATION
 // ==================================================
 
-const apiKey = process.env.GEMINI_API_KEY;
+let cachedAiClient: GoogleGenAI | null = null;
 
-if (!apiKey) {
-    throw new Error("GEMINI_API_KEY is missing.");
+function getAiClient(): GoogleGenAI {
+    if (cachedAiClient) return cachedAiClient;
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+        throw new Error("GEMINI_API_KEY is missing.");
+    }
+    cachedAiClient = new GoogleGenAI({ apiKey });
+    return cachedAiClient;
 }
-
-const ai = new GoogleGenAI({ apiKey });
 
 const MODEL_FALLBACK_CHAIN = [
     "gemini-3.5-flash-lite",
@@ -39,8 +43,9 @@ function isTransientGeminiError(error: unknown): boolean {
 
 async function generateWithFallback(
     contents: Content[],
-    config: Parameters<typeof ai.models.generateContent>[0]["config"]
+    config: Parameters<GoogleGenAI["models"]["generateContent"]>[0]["config"]
 ) {
+    const ai = getAiClient();
     let lastError: unknown;
 
     for (const model of MODEL_FALLBACK_CHAIN) {
