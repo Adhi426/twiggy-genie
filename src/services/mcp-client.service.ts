@@ -50,11 +50,17 @@ export async function callMcpTool(
         .split(/\r?\n/)
         .find((line) => line.startsWith("data:"));
 
-    if (!dataLine) {
-        throw new Error("Invalid MCP response: missing data event.");
-    }
+    const jsonPayload = dataLine ? dataLine.slice(5).trim() : responseText.trim();
+    let envelope: {
+        error?: { message?: string };
+        result?: { content?: Array<{ type: string; text?: string }> };
+    };
 
-    const envelope = JSON.parse(dataLine.slice(5).trim());
+    try {
+        envelope = JSON.parse(jsonPayload);
+    } catch {
+        throw new Error("Invalid MCP response: expected JSON or SSE data event.");
+    }
 
     if (envelope.error) {
         throw new Error(
